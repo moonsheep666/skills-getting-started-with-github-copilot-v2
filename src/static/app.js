@@ -22,7 +22,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const spotsLeft = Math.max(0, details.max_participants - participants.length);
         const participantItems = participants.length > 0
           ? `<ul class="participants-list">${participants
-              .map((participant) => `<li>${participant}</li>`)
+              .map((participant) => `
+                <li class="participant-item">
+                  <span class="participant-email">${participant}</span>
+                  <button class="remove-participant" data-activity="${name}" data-email="${participant}" title="Unregister">✖</button>
+                </li>`)
               .join("")}</ul>`
           : '<p class="participants-empty">No participants yet — be the first to sign up!</p>';
 
@@ -46,6 +50,38 @@ document.addEventListener("DOMContentLoaded", () => {
         option.value = name;
         option.textContent = name;
         activitySelect.appendChild(option);
+
+        // Attach remove handlers for this activity's participant buttons
+        const removeButtons = activityCard.querySelectorAll('.remove-participant');
+        removeButtons.forEach((btn) => {
+          btn.addEventListener('click', async (e) => {
+            const activity = btn.dataset.activity;
+            const email = btn.dataset.email;
+            try {
+              const response = await fetch(
+                `/activities/${encodeURIComponent(activity)}/participants?email=${encodeURIComponent(email)}`,
+                { method: 'DELETE' }
+              );
+
+              const result = await response.json();
+
+              if (response.ok) {
+                messageDiv.textContent = result.message;
+                messageDiv.className = 'success';
+                // Refresh the activities list to reflect removal
+                fetchActivities();
+              } else {
+                messageDiv.textContent = result.detail || 'Failed to remove participant';
+                messageDiv.className = 'error';
+              }
+
+              messageDiv.classList.remove('hidden');
+              setTimeout(() => messageDiv.classList.add('hidden'), 5000);
+            } catch (error) {
+              console.error('Error removing participant:', error);
+            }
+          });
+        });
       });
     } catch (error) {
       activitiesList.innerHTML = "<p>Failed to load activities. Please try again later.</p>";
@@ -72,11 +108,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (response.ok) {
         messageDiv.textContent = result.message;
-        messageDiv.className = "success";
+        messageDiv.className = "message success";
         signupForm.reset();
+        // Refresh activities so the new participant appears immediately
+        fetchActivities();
       } else {
         messageDiv.textContent = result.detail || "An error occurred";
-        messageDiv.className = "error";
+        messageDiv.className = "message error";
       }
 
       messageDiv.classList.remove("hidden");
